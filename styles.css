@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&display=swap');
 /* Kakkugeneraattorin valokuvamaisempi esikatselu */
 /* Tilauslomake ilman päällekkäistä ostoskoriyhteenvetoa. */
 body .order-form{display:block}
@@ -431,6 +431,12 @@ body .hero-copy .eyebrow {
 .oiva-link b {
   color: var(--coral);
   font-size: 17px;
+}
+
+body, body * {
+  font-family: 'Bricolage Grotesque', sans-serif !important;
+  font-style: normal !important;
+  font-weight: 700 !important;
 }
 
 @media (max-width: 760px) {

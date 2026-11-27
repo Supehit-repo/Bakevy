@@ -5,7 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BakeVy | Tilaukset</title>
     <style>
-      @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap");
+      @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&display=swap");
+      body,
+      body * {
+        font-family: "Bricolage Grotesque", sans-serif !important;
+        font-style: normal !important;
+        font-weight: 700 !important;
+      }
       :root {
         --cream: #faf6f0;
         --ink: #35302d;
@@ -164,6 +170,7 @@
         color: var(--muted);
         font-size: 14px;
         margin: 0 0 13px;
+        white-space: pre-wrap;
       }
       .items {
         display: grid;
@@ -238,6 +245,44 @@
         text-align: center;
         color: var(--muted);
       }
+      .manual-order {
+        margin: 0 0 24px;
+        padding: 20px;
+        background: #fffaf6;
+        border: 1px solid var(--line);
+      }
+      .manual-order summary {
+        cursor: pointer;
+        font-size: 18px;
+      }
+      .manual-order form {
+        display: grid;
+        gap: 14px;
+        margin-top: 18px;
+      }
+      .manual-order label {
+        display: grid;
+        gap: 6px;
+        font-size: 15px;
+      }
+      .manual-order input,
+      .manual-order textarea {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid var(--line);
+        background: white;
+        font: inherit;
+      }
+      .manual-order button {
+        background: var(--ink);
+        color: white;
+        border: 0;
+        padding: 14px 20px;
+        cursor: pointer;
+      }
+      .manual-error {
+        color: #a3352c;
+      }
       .note {
         margin-top: 25px;
         padding: 15px 17px;
@@ -285,7 +330,19 @@
   </head>
   <body>
     <div class="bar">BAKEVY · TILAUSTEN HALLINTA</div>
-    <main class="wrap">
+    <form class="wrap" id="adminLogin">
+      <h1>Tilaukset</h1>
+      <label for="adminPassword">Salasana</label>
+      <input
+        id="adminPassword"
+        type="password"
+        autocomplete="current-password"
+        required
+      />
+      <button type="submit">Kirjaudu</button>
+      <p id="loginError" role="alert" hidden>Väärä salasana.</p>
+    </form>
+    <main class="wrap" id="adminOrders" hidden>
       <div class="top">
         <div>
           <div class="eyebrow">TYÖJONO</div>
@@ -333,9 +390,48 @@
           </button>
         </div>
       </div>
+      <details class="manual-order" id="manualOrderPanel">
+        <summary>＋ Lisää tilaus</summary>
+        <form id="manualOrderForm">
+          <label
+            >Tilaustiedot<textarea
+              id="manualText"
+              rows="5"
+              required
+              placeholder="Kirjoita asiakkaan tiedot ja tilauksen sisältö"
+            ></textarea>
+          </label>
+          <label
+            >Noutopäivä (valinnainen)<input id="manualDate" type="date"
+          /></label>
+          <label
+            >Noutoaika (valinnainen)<input id="manualTime" type="time"
+          /></label>
+          <label
+            >Lisää kuva (valinnainen)<input
+              id="manualImage"
+              type="file"
+              accept="image/*"
+          /></label>
+          <button type="submit">Tallenna tilaus</button>
+          <p id="manualError" class="manual-error" role="alert" hidden></p>
+        </form>
+      </details>
       <section class="orders" id="orders"></section>
     </main>
     <script>
+      document
+        .getElementById("adminLogin")
+        .addEventListener("submit", (event) => {
+          event.preventDefault();
+          if (document.getElementById("adminPassword").value !== "SuperVY") {
+            document.getElementById("loginError").hidden = false;
+            return;
+          }
+          document.getElementById("adminLogin").hidden = true;
+          document.getElementById("adminOrders").hidden = false;
+          document.getElementById("adminPassword").value = "";
+        });
       const key = "bakevy-demo-orders-v1";
       const $ = (id) => document.getElementById(id);
       let orders = [];
@@ -355,6 +451,7 @@
             })[c],
         );
       const dateText = (value) => {
+        if (!value) return "Noutopäivää ei valittu";
         const d = new Date(value + "T00:00:00");
         return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
       };
@@ -367,7 +464,9 @@
             return true;
           })
           .sort((a, b) =>
-            `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
+            `${a.date || "9999"} ${a.time || ""}`.localeCompare(
+              `${b.date || "9999"} ${b.time || ""}`,
+            ),
           );
         $("ordersHeading").innerHTML =
           activeView === "delivered"
@@ -426,6 +525,56 @@
           });
           render();
         });
+      });
+      $("manualOrderForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const error = $("manualError");
+        error.hidden = true;
+        const file = $("manualImage").files[0];
+        try {
+          const image = file
+            ? await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () =>
+                  reject(new Error("Kuvan lukeminen epäonnistui."));
+                reader.readAsDataURL(file);
+              })
+            : null;
+          const order = {
+            id: `BV-${Date.now()}`,
+            createdAt: new Date().toISOString(),
+            name: "Käsin lisätty tilaus",
+            email: "",
+            phone: "",
+            message: $("manualText").value.trim(),
+            date: $("manualDate").value,
+            time: $("manualTime").value,
+            total: 0,
+            status: "Uusi",
+            images: image ? [image] : [],
+            items: [],
+          };
+          if (!order.message) throw new Error("Kirjoita tilaustiedot.");
+          const updated = [...orders, order];
+          localStorage.setItem(key, JSON.stringify(updated));
+          orders = updated;
+          activeView = "upcoming";
+          document.querySelectorAll(".order-view").forEach((button) => {
+            const selected = button.dataset.view === activeView;
+            button.classList.toggle("active", selected);
+            button.setAttribute("aria-pressed", String(selected));
+          });
+          event.target.reset();
+          $("manualOrderPanel").open = false;
+          render();
+        } catch (err) {
+          error.textContent =
+            err.name === "QuotaExceededError"
+              ? "Tallennustila on täynnä. Kokeile pienempää kuvaa."
+              : err.message || "Tallennus epäonnistui.";
+          error.hidden = false;
+        }
       });
       $("orders").addEventListener("change", (e) => {
         const id = e.target.dataset.id;
